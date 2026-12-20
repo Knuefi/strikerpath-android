@@ -44,7 +44,7 @@ public class TimerService extends Service {
     private final Runnable sync=new Runnable(){@Override public void run(){
         if(!running)return;ensureRealtimeListener();syncOnce();handler.postDelayed(this,FirebaseLive.available()?120000:10000);
     }};
-    @Override public void onCreate(){super.onCreate();FirebaseLive.init(this);store=new LocalStore(this);handler=new Handler(Looper.getMainLooper());ensureChannel();running=true;AlarmScheduler.scheduleAll(this,store,store.shown());}
+    @Override public void onCreate(){super.onCreate();FirebaseLive.init(this);store=new LocalStore(this);handler=new Handler(Looper.getMainLooper());ensureChannel();running=true;AlarmReceiver.clearOldAlerts(this);AlarmScheduler.scheduleAll(this,store,store.shown());}
     private void ensureChannel(){
         NotificationChannel channel=new NotificationChannel(CH,"StrikerPath Live-Countdown",NotificationManager.IMPORTANCE_LOW);
         channel.setDescription("Aktueller Timer. Android zählt die Sekunden selbst herunter.");channel.setSound(null,null);channel.enableVibration(false);
