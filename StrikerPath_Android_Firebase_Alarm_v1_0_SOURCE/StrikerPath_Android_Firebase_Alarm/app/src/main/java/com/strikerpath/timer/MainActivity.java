@@ -82,8 +82,24 @@ public class MainActivity extends Activity {
         addGap(body,18);
         Button perms=button("Android-Alarmberechtigungen",BLUE);body.addView(perms,lp(-1,44));perms.setOnClickListener(v->permissionDialog());
         addGap(body,8);
-        CheckBox early=new CheckBox(this);early.setText("Vibrieren / Alarm zur Vorwarnung (Pufferzeit)");early.setTextColor(TEXT);early.setChecked(store.enableWarning());body.addView(early);
-        CheckBox finish=new CheckBox(this);finish.setText("Vibrieren / Alarm beim tatsächlichen Ende");finish.setTextColor(TEXT);finish.setChecked(store.enableFinish());body.addView(finish);
+        CheckBox early=new CheckBox(this);early.setText("Vorwarnung zum eingestellten Pufferzeitpunkt");early.setTextColor(TEXT);early.setChecked(store.enableWarning());body.addView(early);
+        CheckBox finish=new CheckBox(this);finish.setText("Alarm beim tatsächlichen Timerende");finish.setTextColor(TEXT);finish.setChecked(store.enableFinish());body.addView(finish);
+        // User controls the alarm sound and the vibrator separately. Do not instruct users
+        // to set the Android notification channel itself to "Silent": that can suppress haptics.
+        CheckBox sound=new CheckBox(this);
+        sound.setText("Alarmton abspielen");sound.setTextColor(TEXT);sound.setChecked(store.enableSound());body.addView(sound);
+        CheckBox vibration=new CheckBox(this);
+        vibration.setText("Vibration (auch ohne Alarmton)");vibration.setTextColor(TEXT);vibration.setChecked(store.enableVibration());body.addView(vibration);
+        sound.setOnCheckedChangeListener((box,checked)->store.configureAlertOutput(checked,vibration.isChecked()));
+        vibration.setOnCheckedChangeListener((box,checked)->store.configureAlertOutput(sound.isChecked(),checked));
+        Button testVibration=button("Vibration testen",BLUE);
+        body.addView(testVibration,lp(-1,43));
+        testVibration.setOnClickListener(v->{
+            if(!AlarmReceiver.vibrate(this))show("Keine Vibration möglich. Bitte Vibration in den Android-Systemeinstellungen aktivieren und 'Nicht stören' prüfen.");
+        });
+        TextView vibrationHelp=text("Für Vibrationsalarm OHNE Ton: hier 'Alarmton abspielen' AUS und 'Vibration' AN. Benachrichtigungskanäle in Android nicht auf 'Lautlos' setzen; das kann auch Vibrationen blockieren. 'Nicht stören' und globale Vibrationsregeln gelten weiterhin.",12,MUTED);
+        body.addView(vibrationHelp);
+        addGap(body,8);
         CheckBox screen=new CheckBox(this);
         screen.setText("Bildschirm kurz einschalten bei T−1 Minute (falls Android erlaubt)");
         screen.setTextColor(TEXT);screen.setChecked(store.enableScreenWake());body.addView(screen);
@@ -179,7 +195,9 @@ public class MainActivity extends Activity {
         JSONObject st=store.shown();if(st==null){show("Zuerst Firebase anmelden und einen Serverstand laden. Es werden keine Timer auf Verdacht überschrieben.");return;}
         try{
             JSONObject next=operation==1?TimerModel.start(st,key,alt,store.now()):operation==2?TimerModel.cancel(st,key,store.now()):TimerModel.editDuration(st,key,alt,seconds,store.now());
-            store.saveDraft(next);store.refreshLatch(next);AlarmScheduler.scheduleAll(this,store,next);startServiceSafe();refreshLabels();
+            store.saveDraft(next);store.refreshLatch(next);
+            if(operation==1)AlarmReceiver.clearOldAlerts(this); // new timer replaces stale "Bald fertig" notices
+            AlarmScheduler.scheduleAll(this,store,next);startServiceSafe();refreshLabels();
         }catch(Exception e){show("Änderung nicht gespeichert: "+e.getMessage());}
     }
     private void start(String key,boolean alt){localEdit(key,alt,0,1);}

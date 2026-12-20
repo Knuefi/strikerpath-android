@@ -12,6 +12,22 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 public class AlertActivity extends Activity {
+    private final Handler monitor=new Handler(Looper.getMainLooper());
+    private final Runnable staleCheck=new Runnable(){@Override public void run(){
+        if(isFinishing()||isDestroyed())return;
+        String key=getIntent().getStringExtra("key");
+        if(key==null){finish();return;}
+        long start=getIntent().getLongExtra("start",-1);
+        LocalStore store=new LocalStore(AlertActivity.this);
+        org.json.JSONArray row=TimerModel.slot(store.shown(),key);
+        if(row==null||TimerModel.numeric(row,1)!=start){finish();return;}
+        // A newly started timer of ANY type makes older full-screen warnings obsolete.
+        for(String timerKey:TimerModel.SLOTS){
+            org.json.JSONArray other=TimerModel.slot(store.shown(),timerKey);
+            if(TimerModel.numeric(other,1)>start){finish();return;}
+        }
+        monitor.postDelayed(this,1500L);
+    }};
     @Override public void onCreate(Bundle b){super.onCreate(b);
         boolean preview=getIntent().getBooleanExtra("short_preview",false);
         setShowWhenLocked(true);setTurnScreenOn(true);
@@ -30,8 +46,14 @@ public class AlertActivity extends Activity {
         dismiss.setOnClickListener(v->finish());l.addView(dismiss);
         setContentView(l);
         // Screen preview ends automatically. Android controls when its display sleeps again.
-        if(preview)new Handler(Looper.getMainLooper()).postDelayed(()->{
+        // Close old full-screen popups when a newer timer replaces their session.
+        monitor.postDelayed(staleCheck,1500L);
+        String phase=getIntent().getStringExtra("phase");
+        if("warning".equals(phase)||"ready".equals(phase))
+            monitor.postDelayed(()->{if(!isFinishing()&&!isDestroyed())finish();},12000L);
+        if(preview)monitor.postDelayed(()->{
             if(!isFinishing()&&!isDestroyed())finish();
         },7000L);
     }
+    @Override public void onDestroy(){monitor.removeCallbacksAndMessages(null);super.onDestroy();}
 }

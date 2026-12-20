@@ -1,6 +1,8 @@
 package com.strikerpath.timer;
 
 import android.content.Context;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.SharedPreferences;
 import android.os.SystemClock;
 import android.security.keystore.KeyGenParameterSpec;
@@ -19,7 +21,17 @@ public class LocalStore {
     private final SharedPreferences p;
     private final long anchoredElapsed;
     private final long anchoredWall;
-    public LocalStore(Context context){p=context.getApplicationContext().getSharedPreferences("strikerpath_timer_v1",Context.MODE_PRIVATE);anchoredElapsed=SystemClock.elapsedRealtime();anchoredWall=System.currentTimeMillis();}
+    public LocalStore(Context context){
+        p=context.getApplicationContext().getSharedPreferences("strikerpath_timer_v1",Context.MODE_PRIVATE);
+        anchoredElapsed=SystemClock.elapsedRealtime();anchoredWall=System.currentTimeMillis();
+        // If the user previously turned off sound in Android's old SP Timer channel,
+        // retain that preference rather than unexpectedly playing sound after upgrade.
+        if(!p.contains("alarmSound"))try{
+            NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
+            NotificationChannel old=nm==null?null:nm.getNotificationChannel("sp_alarm_v1");
+            if(old!=null)p.edit().putBoolean("alarmSound",old.getSound()!=null).commit();
+        }catch(Exception ignored){}
+    }
     public synchronized long now(){return anchoredWall+(SystemClock.elapsedRealtime()-anchoredElapsed)+p.getLong("clockOffset",0);}
     public synchronized void offset(long candidate){long old=p.getLong("clockOffset",0);p.edit().putLong("clockOffset",Math.abs(old-candidate)>2000?candidate:(old*3+candidate)/4).commit();}
     public synchronized long offset(){return p.getLong("clockOffset",0);}
@@ -75,6 +87,13 @@ public class LocalStore {
     }
     public synchronized boolean enableWarning(){return p.getBoolean("early",true);}
     public synchronized boolean enableFinish(){return p.getBoolean("finish",true);}
+    // Sound and vibration are app-level independent preferences. Channel sound is never
+    // used as a proxy for vibration (Android may silence both in its system settings).
+    public synchronized boolean enableSound(){return p.getBoolean("alarmSound",true);}
+    public synchronized boolean enableVibration(){return p.getBoolean("alarmVibrate",true);}
+    public synchronized void configureAlertOutput(boolean sound,boolean vibration){
+        p.edit().putBoolean("alarmSound",sound).putBoolean("alarmVibrate",vibration).commit();
+    }
     // Opt-in: displaying a lockscreen preview is separate from the audible warning.
     public synchronized boolean enableScreenWake(){return p.getBoolean("screenWake60",false);}
     public synchronized void configureScreenWake(boolean yes){p.edit().putBoolean("screenWake60",yes).commit();}

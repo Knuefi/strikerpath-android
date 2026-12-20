@@ -44,7 +44,7 @@ public class TimerService extends Service {
     private final Runnable sync=new Runnable(){@Override public void run(){
         if(!running)return;ensureRealtimeListener();syncOnce();handler.postDelayed(this,FirebaseLive.available()?120000:10000);
     }};
-    @Override public void onCreate(){super.onCreate();FirebaseLive.init(this);store=new LocalStore(this);handler=new Handler(Looper.getMainLooper());ensureChannel();running=true;AlarmScheduler.scheduleAll(this,store,store.shown());}
+    @Override public void onCreate(){super.onCreate();FirebaseLive.init(this);store=new LocalStore(this);handler=new Handler(Looper.getMainLooper());ensureChannel();running=true;AlarmReceiver.clearOldAlerts(this);AlarmScheduler.scheduleAll(this,store,store.shown());}
     private void ensureChannel(){
         NotificationChannel channel=new NotificationChannel(CH,"StrikerPath Live-Countdown",NotificationManager.IMPORTANCE_LOW);
         channel.setDescription("Aktueller Timer. Android zählt die Sekunden selbst herunter.");channel.setSound(null,null);channel.enableVibration(false);
@@ -116,6 +116,7 @@ public class TimerService extends Service {
                 if(store.uid().isEmpty())return;
                 FirebaseGateway api=new FirebaseGateway(store);
                 FirebaseGateway.Snapshot remote=api.read();
+                JSONObject before=store.shown();
                 JSONObject pending=store.pending();
                 if(pending!=null){
                     JSONObject base=store.pendingBase();if(base==null){store.setInfo("Offline-Änderungen ohne Basis – nicht überschreiben");return;}
@@ -131,7 +132,9 @@ public class TimerService extends Service {
                     if(old==null||!old.optString("e").equals(remote.value.optString("e")))store.saveRemote(remote.value);
                     store.setInfo("✓ Firebase synchronisiert");
                 }
-                store.refreshLatch(store.shown());
+                JSONObject after=store.shown();
+                if(AlarmReceiver.hasNewStart(before,after))AlarmReceiver.clearOldAlerts(this);
+                store.refreshLatch(after);
                 if(!store.hasPending()){
                     JSONObject st=store.shown();String signature=st==null?"":st.toString()+"/"+store.enableWarning()+"/"+store.enableFinish()+"/"+Math.round(store.offset()/500d);
                     if(!signature.equals(previousAlarmSnapshot)){
