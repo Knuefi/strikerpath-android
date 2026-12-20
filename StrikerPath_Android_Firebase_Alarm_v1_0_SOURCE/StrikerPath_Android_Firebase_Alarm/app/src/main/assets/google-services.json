@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "441014525864",
+    "project_id": "timer-f75ba",
+    "storage_bucket": "timer-f75ba.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:441014525864:android:0f9a99c0433f43078bc79d",
+        "android_client_info": {
+          "package_name": "com.strikerpath.timer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBoenuBiCPfWmI0gTVdKLneKKTWzbAYi9I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

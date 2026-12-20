@@ -1,0 +1,166 @@
+STRIKERPATH TIMER – ANDROID (Firebase + lokale Wecker)
+====================================================
+Version: Android-Quellprojekt 1.0 / Zielgerät Sony Xperia 10 IV (Android 14)
+
+WICHTIG: Dies ist ein vollständiges Android-Studio-Projekt, KEINE bereits
+kompilierte APK. Im Chat-System ist weder ein Android-SDK noch Gradle mit
+Android-Build-Tools vorhanden. Eine tatsächliche APK und ein Test auf dem
+Xperia können deshalb hier nicht bestätigt werden. Baue die APK über Android
+Studio oder kostenlos über GitHub Actions (Anleitung weiter unten).
+
+WAS DIE APP KANN
+- Dieselben drei StrikerPath-Accounts (A1, A2, A3).
+- Quick + Alt Quick und R1–R5, Booster / Booster 2 pro Account.
+- Timer direkt am Handy starten oder abbrechen; Dauer/Medical-Level bearbeiten.
+- Dasselbe bestehende Firebase-Benutzerkonto wie Windows (timer-f75ba).
+- Firestore-State SPREM4 – kompatibel mit der Windows-Version v5.1.1.
+- Im Handy gestartete Timer zuerst lokal speichern; nach Wiederverbindung
+  nach Möglichkeit mit entfernten Änderungen pro Timer zusammenführen.
+- Countdown im dauerhaft eingeblendeten Android-Hinweis (Benachrichtigungs-
+  schublade), tatsächliches Ende statt früherer Warnung.
+- Android-Alarm zur bestehenden Vorwarnzeit und optional zum tatsächlichen Ende:
+  Vibration, Alarmton, Benachrichtigung; Display einschalten/Full-Screen,
+  soweit Android 14, Sony und Nutzer-Berechtigungen es zulassen.
+- Nach Empfang und lokaler Einplanung eines Timers funktioniert der Wecker
+  auch dann, wenn der Computer offline ist oder das Netzwerk ausfällt.
+- Systemuhr-Versatz: Abgleich mit Firestore-Serverzeit und monotone Uhr
+  während die App läuft. Leichte Abweichungen durch Laufzeit/Netz möglich.
+- Optional: echter Firestore-Echtzeitlistener, wenn zusätzlich eine Firebase-
+  ANDROID-App registriert und google-services.json eingebaut wurde. Ohne
+  diese Datei funktioniert der App-Abgleich per REST etwa alle 10 Sekunden.
+- Bei gleichzeitig auf zwei Geräten geändertem GLEICHEN Timer wird ein
+  Konflikt lokal protokolliert; beim späteren Abgleich bevorzugt Android
+  seine eigene Offline-Änderung. Vorher JSON-Backup exportieren.
+
+NICHT VERSPRECHEN
+- Das Xperia 10 IV erhält nicht automatisch eine Live-Zahl direkt in der
+  kleinen oberen Statusleiste. Android 14 zeigt dort normalerweise nur das
+  App-Symbol. Die ablaufende Zeit ist in der AUFGEKLAPPTEN Benachrichtigung.
+- Bildschirm-Aktivierung kann Android 14 ohne Full-Screen-Zugriff verhindern.
+- Wenn ein Timer nur am PC gestartet wurde und das Handy ihn NIE vor dem
+  Ablauf von Firebase empfing, kann Android den Alarm nicht im Voraus planen.
+- Das ist keine Garantie für weckergenaue Alarme ohne die Sonderberechtigung
+  „Wecker & Erinnerungen“ oder bei herstellerseitigen Energiesparfunktionen.
+
+1. VOR DER INSTALLATION
+-----------------------
+1. Auf dem Handy die bisherige Netlify-App öffnen, warten bis Firebase
+   synchronisiert ist und ggf. „Handy-Timer als JSON sichern“ herunterladen.
+   Keine noch ausstehenden Änderungen löschen.
+2. Windows-Notifier unverändert lassen. Er benutzt weiterhin dein Firebase
+   und kann zusätzlich ntfy-Benachrichtigungen als Reserve versenden.
+3. Weder Firebase-Servicekonto/JSON-Schlüssel noch ntfy-Token in dieses
+   Projekt hochladen. Im Quellcode steht nur die ÖFFENTLICHE Web-API-Key/
+   Firebase-Projekt-ID; das Nutzerpasswort wird nicht gespeichert.
+
+2A. KOSTENLOS APK MIT GITHUB ACTIONS BAUEN
+-----------------------------------------
+OHNE Node.js, ohne Android Studio auf deinem PC.
+Du brauchst lediglich dein bereits verwendetes GitHub-Konto.
+
+OPTIONAL, aber empfohlen, wenn Änderungen vom PC schnell auf Android
+erscheinen sollen: In der Firebase-Konsole im Projekt „Timer“ auf
+„+ App hinzufügen“ > Android klicken, den Paketnamen
+com.strikerpath.timer eintragen, App registrieren und google-services.json
+herunterladen. Kopiere diese JSON-Datei nach app/src/main/assets/
+(neben README_ANDROID_CONFIG.txt) VOR dem GitHub-Upload. Es ist die normale
+Android-Client-Konfiguration, KEIN Admin-Schlüssel. Wenn du das überspringst,
+bleibt die App nutzbar, synchronisiert aber per REST alle ca. 10 Sekunden.
+
+1. In GitHub ein NEUES privates Repository erstellen, z.B.
+   „strikerpath-android“. NICHT das alte „notify“-Repository verwenden,
+   weil das mit Netlify verbunden ist und dadurch Deployments auslöst.
+2. DIESE ZIP entpacken und die INHALTE des Projektordners in das neue Repo
+   hochladen. Wichtig: .github/workflows/build-apk.yml muss vorhanden sein,
+   ebenso app/, settings.gradle, build.gradle und gradle.properties.
+3. Auf GitHub den Tab „Actions“ öffnen. Falls nötig Actions aktivieren.
+4. Workflow „Build Android APK“ öffnen, ggf. „Run workflow“ klicken.
+   Beim ersten Upload wird der Build normalerweise automatisch gestartet.
+5. Nach erfolgreichem Build „StrikerPath-Android-APK“ unter Artifacts
+   herunterladen. Artifact-ZIP entpacken: darin liegt die app-debug.apk.
+6. APK auf das Xperia 10 IV kopieren, in „Dateien“ öffnen und die Installation
+   für die verwendete Datei-App erlauben (Android: „Unbekannte Apps“).
+7. Später bei Änderungen dieselbe APK mit gleicher Application ID verwenden.
+   Debug-APKs aus neuen GitHub-Runner-Builds können unterschiedlich signiert
+   sein. Falls Android ein Update verweigert, zuerst Timer synchronisieren,
+   lokal Backup exportieren und dann erst neu installieren. Für reguläre
+   Updates braucht es einen dauerhaften eigenen Signaturschlüssel.
+
+2B. ALTERNATIVE: ANDROID STUDIO
+------------------------------
+Android Studio installieren, diesen Projektordner öffnen,
+Gradle-Synchronisierung zulassen, Android SDK Platform 35 installieren,
+Build > Build Bundle(s)/APK(s) > Build APK(s).
+Datei: app/build/outputs/apk/debug/app-debug.apk.
+
+3. ERSTE EINRICHTUNG AUF DEM XPERIA
+----------------------------------
+1. SP Timer öffnen.
+2. Nach unten zu „Firebase-Konto“ scrollen und mit dem SELBEN E-Mail/
+   Passwort-Konto wie Windows anmelden. Kein separates Konto erstellen.
+3. Erste Synchronisierung abwarten. Der Status soll „✓ Firebase synchronisiert“
+   anzeigen und die gespeicherten Timer zeigen. Vorher keine neuen Timer starten.
+4. „Android-Alarmberechtigungen“ öffnen:
+   - Benachrichtigungen: Erlauben.
+   - Einstellungen > Apps > Spezieller App-Zugriff > Wecker und Erinnerungen:
+     SP Timer erlauben (exakte Alarme).
+   - Unter Android 14, falls vorhanden: Vollbildbenachrichtigungen für
+     SP Timer erlauben, damit ein Alarm den Sperrbildschirm zeigen kann.
+   - Einstellungen > Apps > SP Timer > Akku/Akkunutzung > „Uneingeschränkt“.
+   Die Bezeichnungen hängen von der Sony-Version ab.
+5. „Vorwarnung“ und „tatsächliches Ende“ können separat aktiviert werden.
+   Ab Werk sind beide aktiv – dadurch gibt es zwei Alarme pro Timer.
+6. Einen Test-Quick starten; auf dem PC prüfen, ob der Timer über Firebase
+   übernommen wurde. Danach einen PC-Timer starten und auf dem Xperia
+   prüfen, ob er übernommen wird. Beim ersten Test beide Geräte online lassen.
+7. Display sperren und testen, ob Vorwarnung/Ende vibrieren bzw. klingeln.
+
+4. WAS DU SPÄTER IM ALLTAG MACHST
+--------------------------------
+- Einfach A1/A2/A3 auswählen und Quick, Alt Quick oder Recovery drücken.
+- PC darf ausgeschaltet sein, wenn du am Handy startest.
+- Start am PC erscheint nach der nächsten Firebase-Abfrage auf dem Handy
+  (durch den Firebase-Echtzeitlistener gewöhnlich innerhalb weniger Sekunden).
+- Ein bereits empfangener Timer wird als lokaler Android-Alarm gespeichert.
+- Der Countdown läuft in der Benachrichtigungsleiste (aufgeklappt) unabhängig
+  von der Netlify-Seite. Der Android-Statusbereich zeigt eher ein Symbol.
+- Rot bei 00:00 bleibt für denselben Account bis du einen neuen Timer
+  für diesen Account startest oder „Weiter“ antippst.
+- ntfy kann zunächst parallel als Ersatzkanal bleiben. Dann sind doppelte
+  Hinweise möglich; ntfy erst abschalten, wenn die Android-Alarme erprobt sind.
+
+5. FEHLERHILFE
+--------------
+- „Firebase Anmeldung fehlgeschlagen“: Prüfe E-Mail/Passwort und Firestore-
+  Zugriffsregeln users/{uid}/sync/state.
+- „Firebase-Timerdaten fehlen“: Windows muss sich synchronisiert haben.
+  NICHT eine leere Datenbank durch die Android-App initialisieren.
+- „Auf dem Handy gespeichert“: Offline-Draft, noch nicht in Firebase.
+  App nicht deinstallieren, auf erfolgreiche Synchronisation warten,
+  bei Bedarf ein lokales JSON-Backup exportieren.
+- „Alarme & Erinnerungen“ nicht erlaubt: Android kann sie verzögern.
+- Kein Vollbild: Android-14-Berechtigung/Benachrichtigungskanal prüfen.
+- Fehlender Countdown: Benachrichtigungen einschalten, Akku-Einschränkungen
+  entfernen, Android-Dienst laufen lassen.
+- Firebase-Lesekontingent: Mit gültiger google-services.json nutzt Android
+  einen Firebase-Echtzeitlistener + gelegentliche REST-Wiederabfragen. Ohne
+  diese Datei fragt Android etwa alle 10 Sekunden; Windows fragt ebenfalls
+  regelmäßig ab. Im Firebase-Freikontingent bleiben.
+  Auf die kostenlosen Firestore-Limits achten.
+
+QUELLCODE
+---------
+app/src/main/java/com/strikerpath/timer/
+TimerModel.java       unveränderte SPREM4-24-Slot-Reihenfolge, Starts/Merge
+LocalStore.java       lokale Offline-Speicherung, verschlüsselter Refresh-Token
+FirebaseGateway.java Firestore REST + Auth + Compare-and-Set
+FirebaseLive.java    Firebase-Android-SDK für Echtzeitänderungen
+TimerService.java    Vordergrunddienst, Countdown, Firebase-Polling
+AlarmScheduler.java  lokale Android-Alarme
+AlarmReceiver.java   Weckbenachrichtigung + Vibration
+AlertActivity.java   Bildschirmalarm
+MainActivity.java    Timer-Startoberfläche
+BootReceiver.java    Neuscheduling nach Neustart
+
+Dieses Projekt hat keinen Zugriff auf StrikerPath-Spielserver und führt
+keine Aktion im Spiel aus. Startbuttons sind nur Erinnerungs-Timer.
