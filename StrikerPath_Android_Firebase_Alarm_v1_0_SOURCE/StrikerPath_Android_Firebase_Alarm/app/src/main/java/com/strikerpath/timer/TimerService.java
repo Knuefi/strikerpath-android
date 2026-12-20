@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class TimerService extends Service {
     public static final String ACTION_REFRESH="com.strikerpath.timer.SYNC";
     private static final String CH="sp_countdown_v1";
-    private static final int NOTICE=100;
+    static final int NOTICE=100;
     private Handler handler;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final AtomicBoolean polling=new AtomicBoolean(false);
