@@ -20,6 +20,7 @@ import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.Switch;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -81,6 +82,8 @@ public class MainActivity extends Activity {
         accountContainer=column();body.addView(accountContainer);
         addGap(body,18);
         Button perms=button("Android-Alarmberechtigungen",BLUE);body.addView(perms,lp(-1,44));perms.setOnClickListener(v->permissionDialog());
+        Button checkWarnings=button("Recovery-Vorwarnung prüfen",BLUE);body.addView(checkWarnings,lp(-1,43));
+        checkWarnings.setOnClickListener(v->show(AlarmScheduler.diagnose(this,store,store.shown())));
         addGap(body,8);
         CheckBox early=new CheckBox(this);early.setText("Vorwarnung zum eingestellten Pufferzeitpunkt");early.setTextColor(TEXT);early.setChecked(store.enableWarning());body.addView(early);
         CheckBox finish=new CheckBox(this);finish.setText("Alarm beim tatsächlichen Timerende");finish.setTextColor(TEXT);finish.setChecked(store.enableFinish());body.addView(finish);
@@ -100,15 +103,18 @@ public class MainActivity extends Activity {
         TextView vibrationHelp=text("Für Vibrationsalarm OHNE Ton: hier 'Alarmton abspielen' AUS und 'Vibration' AN. Benachrichtigungskanäle in Android nicht auf 'Lautlos' setzen; das kann auch Vibrationen blockieren. 'Nicht stören' und globale Vibrationsregeln gelten weiterhin.",12,MUTED);
         body.addView(vibrationHelp);
         addGap(body,8);
-        CheckBox screen=new CheckBox(this);
-        screen.setText("Bildschirm kurz einschalten bei T−1 Minute (falls Android erlaubt)");
+        Switch screen=new Switch(this);
+        screen.setText("Bildschirm einschalten bei Alarmen / T−1 Min");
         screen.setTextColor(TEXT);screen.setChecked(store.enableScreenWake());body.addView(screen);
         screen.setOnCheckedChangeListener((box,isChecked)->{
             store.configureScreenWake(isChecked);
             AlarmScheduler.scheduleAll(this,store,store.shown());
+            if(!isChecked)AlarmReceiver.clearScreenPreviews(this);
             if(isChecked && !AlarmScheduler.exactAllowed(this))
-                show("Für eine pünktliche Bildschirmvorschau bitte 'Wecker & Erinnerungen' erlauben. Vollbildbenachrichtigungen müssen ebenfalls zugelassen sein.");
+                show("Bildschirm AN: Für pünktliche Vorschau 'Wecker & Erinnerungen' und Vollbildbenachrichtigungen erlauben.");
         });
+        TextView screenHelp=text("AUS: keine Vollbild-Bildschirmaktivierung durch SP Timer; Vibration, Ton und normale Benachrichtigungen bleiben erhalten. AN: auch die separate T−1-Minuten-Vorschau wird aktiviert. Android kann die Bildschirmaktivierung trotzdem einschränken.",12,MUTED);
+        body.addView(screenHelp);
         early.setOnCheckedChangeListener((box,isChecked)->{store.configureAlarms(isChecked,finish.isChecked());AlarmScheduler.scheduleAll(this,store,store.shown());});
         finish.setOnCheckedChangeListener((box,isChecked)->{store.configureAlarms(early.isChecked(),isChecked);AlarmScheduler.scheduleAll(this,store,store.shown());});
         TextView displayNote=text("Android 14: Die schmale Statusleiste zeigt nur das App-Symbol. Die ablaufende Restzeit steht in der ausgeklappten Benachrichtigung und auf dem Sperrbildschirm, soweit zugelassen.",12,MUTED);body.addView(displayNote);
@@ -270,7 +276,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},12);
     }
     private void permissionDialog(){
-        String info="1. Benachrichtigungen erlauben.\n2. Alarme & Erinnerungen / exakte Alarme erlauben.\n3. Vollbildbenachrichtigungen für SP Timer zulassen.\n4. Batterie: Unbeschränkt für SP Timer auswählen.\n5. Den Haken 'Bildschirm bei T−1 Minute' setzen.\n\nBei Android 14 gibt es keinen laufenden Zahlen-Countdown in der schmalen Statusleiste. Die Bildschirmvorschau kann durch Android/Sony blockiert werden.";
+        String info="1. Benachrichtigungen erlauben.\n2. Alarme & Erinnerungen / exakte Alarme erlauben.\n3. Vollbildbenachrichtigungen für SP Timer zulassen.\n4. Batterie: Unbeschränkt für SP Timer auswählen.\n5. 'Bildschirm bei Alarm einschalten' aktivieren.\n\nBei Android 14 gibt es keinen laufenden Zahlen-Countdown in der schmalen Statusleiste. Die Bildschirmvorschau kann durch Android/Sony blockiert werden.";
         new AlertDialog.Builder(this).setTitle("Alarme auf Xperia aktivieren").setMessage(info)
             .setPositiveButton("Exakte Alarme",(d,w)->{
                 try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).setData(android.net.Uri.parse("package:"+getPackageName())));}catch(Exception e){show(e.getMessage());}

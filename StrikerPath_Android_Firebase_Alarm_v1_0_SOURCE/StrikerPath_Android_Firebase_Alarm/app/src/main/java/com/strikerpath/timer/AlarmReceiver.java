@@ -117,6 +117,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         int account=TimerModel.account(key);
         for(String otherKey:TimerModel.SLOTS){
             if(TimerModel.account(otherKey)!=account)continue;
+            if(!(TimerModel.base(otherKey).equals("q1")||TimerModel.base(otherKey).startsWith("r")))continue;
             if(TimerModel.numeric(TimerModel.slot(state,otherKey),1)>start)return true;
         }
         return false;
@@ -151,7 +152,15 @@ public class AlarmReceiver extends BroadcastReceiver {
             phase.equals("finish")?TimerModel.numeric(row,3)*1000:
             phase.equals("screen")?TimerModel.numeric(row,3)*1000-60000L:TimerModel.numeric(row,8)*1000;
         if(actual<=0||Math.abs(actual-intent.getLongExtra("due",-1))>1000)return; // canceled/replaced alarm
-        long serverNow=store.now();if(serverNow+3000<actual)return;
+        long serverNow=store.now();
+        if(serverNow+3000<actual){
+            // Some devices dispatch a scheduled alarm early after a clock correction.
+            // The previous code simply discarded it forever.
+            AlarmScheduler.retryEarly(context,key,phase,TimerModel.numeric(row,1),actual,serverNow);
+            return;
+        }
+        // A recovery warning received after the entire recovery ended is stale.
+        if(phase.equals("warning") && serverNow>=TimerModel.numeric(row,3)*1000)return;
         if(!phase.equals("ready")&&supersededForAlerts(state,key,TimerModel.numeric(row,1)))return;
         PowerManager.WakeLock wake=null;
         try{PowerManager pm=(PowerManager)context.getSystemService(Context.POWER_SERVICE);wake=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"StrikerPath:alarm");wake.acquire(6000);}catch(Exception ignored){}
@@ -179,7 +188,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                 .setAutoCancel(true).setContentIntent(full)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 // Alarm messages are transient. Only the live countdown remains permanently.
-                .setTimeoutAfter(isScreen?9000L:phase.equals("finish")?180000L:12000L);
+                .setTimeoutAfter(isScreen?9000L:phase.equals("finish")?180000L:45000L);
             if(wakeScreen)builder.setFullScreenIntent(full,true);
             NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
             // Recheck immediately before posting: a new timer may have started
