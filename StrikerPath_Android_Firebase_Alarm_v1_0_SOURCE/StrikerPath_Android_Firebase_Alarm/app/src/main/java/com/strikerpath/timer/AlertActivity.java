@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Build;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.view.WindowManager;
@@ -19,20 +20,23 @@ public class AlertActivity extends Activity {
         if(key==null){finish();return;}
         long start=getIntent().getLongExtra("start",-1);
         LocalStore store=new LocalStore(AlertActivity.this);
+        if(getIntent().getBooleanExtra("short_preview",false)&&!store.enableScreenWake()){finish();return;}
         org.json.JSONArray row=TimerModel.slot(store.shown(),key);
         if(row==null||TimerModel.numeric(row,1)!=start){finish();return;}
-        // A newly started timer of ANY type makes older full-screen warnings obsolete.
-        for(String timerKey:TimerModel.SLOTS){
-            org.json.JSONArray other=TimerModel.slot(store.shown(),timerKey);
-            if(TimerModel.numeric(other,1)>start){finish();return;}
-        }
+        // A recovery may remain active even after a later Quick or booster start.
+        // Only a genuinely superseded Quick warning should close automatically.
+        if(AlarmReceiver.supersededForAlerts(store.shown(),key,start)){finish();return;}
         monitor.postDelayed(this,1500L);
     }};
     @Override public void onCreate(Bundle b){super.onCreate(b);
         boolean preview=getIntent().getBooleanExtra("short_preview",false);
-        setShowWhenLocked(true);setTurnScreenOn(true);
-        // Never unlock the device; show only this temporary alarm screen over the keyguard.
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON|WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        boolean wakeScreen=new LocalStore(this).enableScreenWake();
+        // A delayed T-1 activity must not wake the display after the user disabled previews.
+        if(preview&&!wakeScreen){finish();return;}
+        // Never bypass the keyguard. Only request screen waking when the user opted in.
+        if(Build.VERSION.SDK_INT>=27){setShowWhenLocked(wakeScreen);setTurnScreenOn(wakeScreen);}
+        else if(wakeScreen)getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED|WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
+        if(wakeScreen)getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setGravity(Gravity.CENTER);
         l.setPadding(35,35,35,35);
         l.setBackgroundColor(preview?Color.rgb(37,76,68):Color.rgb(85,16,30));

@@ -32,6 +32,16 @@ public class AlarmReceiver extends BroadcastReceiver {
     public static final String SCREEN_CHANNEL="sp_screen_preview_v1";
     private static final String LEGACY_CHANNEL="sp_alarm_v1";
     private static final long[] PULSE={0,450,180,450,180,650};
+    private static final String DELIVERED_PREFS="sp_alert_delivered_v16";
+    static boolean alreadyDelivered(Context c,String key,String phase,long start,long due){
+        String fingerprint=start+":"+due;
+        return fingerprint.equals(c.getSharedPreferences(DELIVERED_PREFS,Context.MODE_PRIVATE)
+            .getString(key+"/"+phase,""));
+    }
+    private static void markDelivered(Context c,String key,String phase,long start,long due){
+        c.getSharedPreferences(DELIVERED_PREFS,Context.MODE_PRIVATE).edit()
+            .putString(key+"/"+phase,start+":"+due).commit();
+    }
 
     private static void createAlarmChannel(NotificationManager nm,String id,String name,boolean sound,boolean vibrate){
         NotificationChannel channel=new NotificationChannel(id,name,NotificationManager.IMPORTANCE_HIGH);
@@ -113,16 +123,22 @@ public class AlarmReceiver extends BroadcastReceiver {
      * relevant, so it is intentionally not suppressed here.
      */
     static boolean supersededForAlerts(JSONObject state,String key,long start){
-        if(state==null||start<=0)return false;
+        // Recoveries and boosters can coexist with newer sessions. Their own
+        // still-running recovery warning must NEVER be suppressed just because
+        // a different timer (including a booster) was started later.
+        if(state==null||start<=0||!TimerModel.base(key).equals("q1"))return false;
         int account=TimerModel.account(key);
         for(String otherKey:TimerModel.SLOTS){
-            if(TimerModel.account(otherKey)!=account)continue;
+            if(otherKey.equals(key)||TimerModel.account(otherKey)!=account)continue;
+            String base=TimerModel.base(otherKey);
+            if(!(base.equals("q1")||base.startsWith("r")))continue;
             if(TimerModel.numeric(TimerModel.slot(state,otherKey),1)>start)return true;
         }
         return false;
     }
 
-    /** Dedicated vibration: works when the app's alarm TONE is disabled.
+    /** Direct hardware vibration when alert sound is off, or for the manual test.
+      * Does not replace the real notification (which Garmin Connect can forward).
       * Android's global vibration and DND settings still take precedence. */
     public static boolean vibrate(Context context){
         try{
@@ -151,8 +167,16 @@ public class AlarmReceiver extends BroadcastReceiver {
             phase.equals("finish")?TimerModel.numeric(row,3)*1000:
             phase.equals("screen")?TimerModel.numeric(row,3)*1000-60000L:TimerModel.numeric(row,8)*1000;
         if(actual<=0||Math.abs(actual-intent.getLongExtra("due",-1))>1000)return; // canceled/replaced alarm
-        long serverNow=store.now();if(serverNow+3000<actual)return;
+        long serverNow=store.now();
+        if(serverNow+1800<actual){
+            // Never drop a warning solely because a clock correction made the OS
+            // dispatch early. Re-arm it for the corrected server-time deadline.
+            AlarmScheduler.retryEarly(context,key,phase,TimerModel.numeric(row,1),actual,serverNow);
+            return;
+        }
+        if(phase.equals("warning")&&serverNow>=TimerModel.numeric(row,3)*1000-1500L)return;
         if(!phase.equals("ready")&&supersededForAlerts(state,key,TimerModel.numeric(row,1)))return;
+        if(alreadyDelivered(context,key,phase,TimerModel.numeric(row,1),actual))return;
         PowerManager.WakeLock wake=null;
         try{PowerManager pm=(PowerManager)context.getSystemService(Context.POWER_SERVICE);wake=pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"StrikerPath:alarm");wake.acquire(6000);}catch(Exception ignored){}
         try{
@@ -179,7 +203,7 @@ public class AlarmReceiver extends BroadcastReceiver {
                 .setAutoCancel(true).setContentIntent(full)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 // Alarm messages are transient. Only the live countdown remains permanently.
-                .setTimeoutAfter(isScreen?9000L:phase.equals("finish")?180000L:12000L);
+                .setTimeoutAfter(isScreen?9000L:phase.equals("finish")?180000L:45000L);
             if(wakeScreen)builder.setFullScreenIntent(full,true);
             NotificationManager nm=(NotificationManager)context.getSystemService(Context.NOTIFICATION_SERVICE);
             // Recheck immediately before posting: a new timer may have started
@@ -189,10 +213,30 @@ public class AlarmReceiver extends BroadcastReceiver {
             long originalStart=TimerModel.numeric(row,1);
             boolean valid=currentRow!=null&&TimerModel.numeric(currentRow,1)==originalStart;
             if(!phase.equals("ready")&&supersededForAlerts(currentState,key,originalStart))valid=false;
-            try{if(nm!=null&&valid)nm.notify(AlarmScheduler.requestCode(key,phase),builder.build());}catch(SecurityException ignored){}
-            // Android's notification channel handles the watch-visible alerting vibration.
-            // A direct Vibrator call would vibrate only the phone (Garmin never sees it).
-            // Keep vibrate(context) as the optional manual hardware test from MainActivity.
+            if(alreadyDelivered(context,key,phase,originalStart,actual))valid=false;
+            boolean posted=false;
+            try{
+                if(nm!=null&&valid&&nm.areNotificationsEnabled()){
+                    nm.notify(AlarmScheduler.requestCode(key,phase),builder.build());
+                    markDelivered(context,key,phase,originalStart,actual);
+                    posted=true;
+                }
+            }catch(SecurityException ignored){}
+            // A soundless Android notification channel is NOT a reliable guarantee of
+            // vibration (especially if the user muted the channel in system settings).
+            // Keep posting a real notification for Garmin Connect, but independently
+            // vibrate the phone when sound is disabled or the channel is silent.
+            // Do not vibrate for T-1 screen previews or when notifications are blocked.
+            if(posted&&!isScreen&&vibration){
+                NotificationChannel activeChannel=nm.getNotificationChannel(channel);
+                int importance=activeChannel==null?NotificationManager.IMPORTANCE_NONE:activeChannel.getImportance();
+                boolean mutedChannel=activeChannel!=null &&
+                    (activeChannel.getSound()==null || !activeChannel.shouldVibrate() ||
+                     importance<NotificationManager.IMPORTANCE_DEFAULT);
+                if(importance>NotificationManager.IMPORTANCE_NONE && (!sound || mutedChannel)){
+                    vibrate(context); // hardware fallback, independent of channel sound
+                }
+            }
             if(phase.equals("finish")){
                 Intent refresh=new Intent(context,TimerService.class).setAction(TimerService.ACTION_REFRESH);
                 try{context.startForegroundService(refresh);}catch(Exception ignored){}

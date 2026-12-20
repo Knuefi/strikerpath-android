@@ -82,6 +82,8 @@ public class MainActivity extends Activity {
         accountContainer=column();body.addView(accountContainer);
         addGap(body,18);
         Button perms=button("Android-Alarmberechtigungen",BLUE);body.addView(perms,lp(-1,44));perms.setOnClickListener(v->permissionDialog());
+        Button checkWarnings=button("Recovery-Vorwarnung prüfen",BLUE);body.addView(checkWarnings,lp(-1,43));
+        checkWarnings.setOnClickListener(v->show(AlarmScheduler.diagnose(this,store,store.shown())));
         addGap(body,8);
         CheckBox early=new CheckBox(this);early.setText("Vorwarnung zum eingestellten Pufferzeitpunkt");early.setTextColor(TEXT);early.setChecked(store.enableWarning());body.addView(early);
         CheckBox finish=new CheckBox(this);finish.setText("Alarm beim tatsächlichen Timerende");finish.setTextColor(TEXT);finish.setChecked(store.enableFinish());body.addView(finish);

@@ -38,13 +38,17 @@ public class TimerService extends Service {
     private long lastNotificationAt=0;
     private final Runnable tick=new Runnable(){@Override public void run(){
         if(!running)return;
-        try{refreshNotification(false);}catch(Exception e){Log.w("SP-Timer","Anzeige: "+e.getClass().getSimpleName());}
+        try{refreshNotification(false);
+            // Redundant on-device check while our visible countdown service runs.
+            // Suppresses duplicate notifications via AlarmReceiver's delivered ledger.
+            AlarmScheduler.deliverDueWhileRunning(TimerService.this,store,store.shown());
+        }catch(Exception e){Log.w("SP-Timer","Anzeige/Alarm: "+e.getClass().getSimpleName());}
         handler.postDelayed(this,1000);
     }};
     private final Runnable sync=new Runnable(){@Override public void run(){
         if(!running)return;ensureRealtimeListener();syncOnce();handler.postDelayed(this,FirebaseLive.available()?120000:10000);
     }};
-    @Override public void onCreate(){super.onCreate();FirebaseLive.init(this);store=new LocalStore(this);handler=new Handler(Looper.getMainLooper());ensureChannel();running=true;AlarmReceiver.clearOldAlerts(this);AlarmScheduler.scheduleAll(this,store,store.shown());}
+    @Override public void onCreate(){super.onCreate();FirebaseLive.init(this);store=new LocalStore(this);handler=new Handler(Looper.getMainLooper());ensureChannel();running=true;AlarmScheduler.scheduleAll(this,store,store.shown());}
     private void ensureChannel(){
         NotificationChannel channel=new NotificationChannel(CH,"StrikerPath Live-Countdown",NotificationManager.IMPORTANCE_LOW);
         channel.setDescription("Aktueller Timer. Android zählt die Sekunden selbst herunter.");channel.setSound(null,null);channel.enableVibration(false);
