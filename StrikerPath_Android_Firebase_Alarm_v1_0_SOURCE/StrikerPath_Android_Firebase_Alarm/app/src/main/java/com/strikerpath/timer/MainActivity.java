@@ -84,8 +84,18 @@ public class MainActivity extends Activity {
         addGap(body,8);
         CheckBox early=new CheckBox(this);early.setText("Vibrieren / Alarm zur Vorwarnung (Pufferzeit)");early.setTextColor(TEXT);early.setChecked(store.enableWarning());body.addView(early);
         CheckBox finish=new CheckBox(this);finish.setText("Vibrieren / Alarm beim tatsächlichen Ende");finish.setTextColor(TEXT);finish.setChecked(store.enableFinish());body.addView(finish);
+        CheckBox screen=new CheckBox(this);
+        screen.setText("Bildschirm kurz einschalten bei T−1 Minute (falls Android erlaubt)");
+        screen.setTextColor(TEXT);screen.setChecked(store.enableScreenWake());body.addView(screen);
+        screen.setOnCheckedChangeListener((box,isChecked)->{
+            store.configureScreenWake(isChecked);
+            AlarmScheduler.scheduleAll(this,store,store.shown());
+            if(isChecked && !AlarmScheduler.exactAllowed(this))
+                show("Für eine pünktliche Bildschirmvorschau bitte 'Wecker & Erinnerungen' erlauben. Vollbildbenachrichtigungen müssen ebenfalls zugelassen sein.");
+        });
         early.setOnCheckedChangeListener((box,isChecked)->{store.configureAlarms(isChecked,finish.isChecked());AlarmScheduler.scheduleAll(this,store,store.shown());});
         finish.setOnCheckedChangeListener((box,isChecked)->{store.configureAlarms(early.isChecked(),isChecked);AlarmScheduler.scheduleAll(this,store,store.shown());});
+        TextView displayNote=text("Android 14: Die schmale Statusleiste zeigt nur das App-Symbol. Die ablaufende Restzeit steht in der ausgeklappten Benachrichtigung und auf dem Sperrbildschirm, soweit zugelassen.",12,MUTED);body.addView(displayNote);
         Button backup=button("Lokales Timer-Backup exportieren",BLUE);body.addView(backup,lp(-1,43));
         backup.setOnClickListener(v->{Intent create=new Intent(Intent.ACTION_CREATE_DOCUMENT).setType("application/json").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_TITLE,"strikerpath_android_backup.json");startActivityForResult(create,EXPORT_BACKUP);});
         addGap(body,8);
@@ -242,7 +252,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},12);
     }
     private void permissionDialog(){
-        String info="1. Benachrichtigungen erlauben.\n2. Alarme & Erinnerungen / exakte Alarme erlauben.\n3. Vollbildbenachrichtigungen zulassen (wenn verfügbar).\n4. Batterie: Unbeschränkt für SP Timer auswählen.\n\nAndroid kann Vollbildanzeigen und den Statusleisten-Chip dennoch einschränken.";
+        String info="1. Benachrichtigungen erlauben.\n2. Alarme & Erinnerungen / exakte Alarme erlauben.\n3. Vollbildbenachrichtigungen für SP Timer zulassen.\n4. Batterie: Unbeschränkt für SP Timer auswählen.\n5. Den Haken 'Bildschirm bei T−1 Minute' setzen.\n\nBei Android 14 gibt es keinen laufenden Zahlen-Countdown in der schmalen Statusleiste. Die Bildschirmvorschau kann durch Android/Sony blockiert werden.";
         new AlertDialog.Builder(this).setTitle("Alarme auf Xperia aktivieren").setMessage(info)
             .setPositiveButton("Exakte Alarme",(d,w)->{
                 try{startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).setData(android.net.Uri.parse("package:"+getPackageName())));}catch(Exception e){show(e.getMessage());}

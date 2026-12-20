@@ -21,7 +21,7 @@ public final class AlarmScheduler {
     public static boolean exactAllowed(Context context){AlarmManager am=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);return Build.VERSION.SDK_INT<31||am.canScheduleExactAlarms();}
     public static void scheduleAll(Context context,LocalStore store,JSONObject state){
         AlarmManager am=(AlarmManager)context.getSystemService(Context.ALARM_SERVICE);if(am==null)return;
-        for(String key:TimerModel.SLOTS)for(String phase:new String[]{"warning","finish","ready"}){
+        for(String key:TimerModel.SLOTS)for(String phase:new String[]{"warning","finish","ready","screen"}){
             PendingIntent old=intent(context,key,phase,0,0,false);
             if(old!=null){am.cancel(old);old.cancel();}
         }
@@ -30,7 +30,12 @@ public final class AlarmScheduler {
         for(String key:TimerModel.SLOTS){JSONArray row=TimerModel.slot(state,key);if(row==null)continue;long start=TimerModel.numeric(row,1);
             if(start<=0)continue;
             if(store.enableWarning())arm(context,am,key,"warning",start,TimerModel.numeric(row,2)*1000,serverNow,systemNow);
-            if(store.enableFinish())arm(context,am,key,"finish",start,TimerModel.numeric(row,3)*1000,serverNow,systemNow);
+            long actualEnd=TimerModel.numeric(row,3)*1000;
+            if(store.enableFinish())arm(context,am,key,"finish",start,actualEnd,serverNow,systemNow);
+            // Exactly T-60s before the real session end (not before the ntfy warning).
+            // Skips timers that have under one minute remaining when received.
+            if(store.enableScreenWake() && actualEnd>0)
+                arm(context,am,key,"screen",start,actualEnd-60000L,serverNow,systemNow);
             if(TimerModel.base(key).startsWith("r")||TimerModel.base(key).startsWith("b")){
                 long ready=TimerModel.numeric(row,8)*1000;
                 if(ready>0)arm(context,am,key,"ready",start,ready,serverNow,systemNow);

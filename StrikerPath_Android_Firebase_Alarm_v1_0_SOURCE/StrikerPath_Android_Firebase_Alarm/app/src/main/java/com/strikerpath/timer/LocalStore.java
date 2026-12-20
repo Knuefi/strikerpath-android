@@ -75,6 +75,9 @@ public class LocalStore {
     }
     public synchronized boolean enableWarning(){return p.getBoolean("early",true);}
     public synchronized boolean enableFinish(){return p.getBoolean("finish",true);}
+    // Opt-in: displaying a lockscreen preview is separate from the audible warning.
+    public synchronized boolean enableScreenWake(){return p.getBoolean("screenWake60",false);}
+    public synchronized void configureScreenWake(boolean yes){p.edit().putBoolean("screenWake60",yes).commit();}
     public synchronized void configureAlarms(boolean early,boolean finish){p.edit().putBoolean("early",early).putBoolean("finish",finish).commit();}
     public synchronized boolean active(){return p.getBoolean("active",false);}
     public synchronized void active(boolean yes){p.edit().putBoolean("active",yes).commit();}
